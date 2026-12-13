@@ -1,0 +1,219 @@
+winemac.drv: Provide Metal views for DXMT.
+
+DXMT looks up "macdrv_functions" to draw in a window. Implement it with client surfaces, like Vulkan, so that the view
+follows the window, and show the view again for every frame because ordinary drawing in the window hides it.
+
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -352,8 +352,6 @@
+ extern void client_surface_update( struct client_surface *surface );
+ extern BOOL client_surface_set_color_space( struct client_surface *surface, VkColorSpaceKHR color_space );
+ extern BOOL client_surface_get_size( struct client_surface *surface, SIZE *virtual_size, SIZE *monitor_size );
+-extern void use_window_client_surface( struct client_surface *surface, BOOL use );
+-extern struct client_surface *get_unused_client_surface( HWND hwnd, int format, BOOL raw );
+ extern SIZE get_client_swapchain_size( HWND toplevel, HWND hwnd );
+ extern HICON get_window_icon_info( HWND hwnd, UINT type, HICON icon, ICONINFO *ret );
+ extern void init_startup_info(void);
+--- a/dlls/winemac.drv/Makefile.in
++++ b/dlls/winemac.drv/Makefile.in
+@@ -30,6 +30,7 @@
+ 	cocoa_window.m \
+ 	display.c \
+ 	dllmain.c \
++	dxmt.c \
+ 	event.c \
+ 	gdi.c \
+ 	image.c \
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -816,6 +816,26 @@
+ @end
+ 
+ 
++/* Tells its owner about every new frame, see dxmt.c */
++@interface WineMetalLayer : CAMetalLayer
++{
++@public
++    void (*next_drawable)(void *context);
++    void *next_drawable_context;
++}
++@end
++
++@implementation WineMetalLayer
++
++    - (id<CAMetalDrawable>) nextDrawable
++    {
++        if (next_drawable) next_drawable(next_drawable_context);
++        return [super nextDrawable];
++    }
++
++@end
++
++
+ @implementation WineMetalView
+ 
+     - (id) initWithFrame:(NSRect)frame device:(id<MTLDevice>)device
+@@ -844,7 +864,7 @@
+ 
+     - (CALayer*) makeBackingLayer
+     {
+-        CAMetalLayer *layer = [CAMetalLayer layer];
++        CAMetalLayer *layer = [WineMetalLayer layer];
+         layer.device = _device;
+         layer.framebufferOnly = YES;
+         layer.magnificationFilter = kCAFilterNearest;
+@@ -3768,6 +3788,15 @@
+ {
+     return [swapchain layer];
+ }
++}
++
++void macdrv_set_next_drawable_callback(CAMetalLayer *layer, void (*callback)(void *context), void *context)
++{
++    if ([layer isKindOfClass:[WineMetalLayer class]])
++    {
++        ((WineMetalLayer *)layer)->next_drawable_context = context;
++        ((WineMetalLayer *)layer)->next_drawable = callback;
++    }
+ }
+ 
+ void macdrv_destroy_swapchain(id<WineMetalSwapChain> swapchain)
+--- a/dlls/winemac.drv/dxmt.c
++++ b/dlls/winemac.drv/dxmt.c
+@@ -0,0 +1,115 @@
++/*
++ * Metal views for DXMT
++ *
++ * Copyright 2026 Yiğit Efe Avcı
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
++ */
++
++/* DXMT (Direct3D 10 and 11 on Metal) looks up the symbol "macdrv_functions" to draw in a window. It expects the
++ * functions and the window data of older Wine versions. Here they are implemented with client surfaces, which is
++ * also how Vulkan draws in a window, so that the view follows the window. */
++
++#if 0
++#pragma makedep unix
++#endif
++
++#include "config.h"
++
++#include "macdrv.h"
++#include "wine/debug.h"
++
++WINE_DEFAULT_DEBUG_CHANNEL(macdrv);
++
++struct dxmt_win_data
++{
++    HWND hwnd;
++    void *cocoa_window;
++    void *cocoa_view;
++    HWND client_view;  /* DXMT only passes it on to dxmt_create_metal_view() */
++};
++
++static struct dxmt_win_data *dxmt_get_win_data(HWND hwnd)
++{
++    struct dxmt_win_data *data = calloc(1, sizeof(*data));
++
++    if (data) data->hwnd = data->client_view = hwnd;
++    return data;
++}
++
++static void dxmt_release_win_data(struct dxmt_win_data *data)
++{
++    free(data);
++}
++
++static void *dxmt_get_metal_layer(void *view)
++{
++    return macdrv_swapchain_get_layer(impl_from_client_surface(view)->metal_swapchain);
++}
++
++/* Ordinary drawing in the window hides the view, see macdrv_surface_flush(). Show it again for the next frame, like
++ * Vulkan does when it presents. */
++static void dxmt_next_drawable(void *client)
++{
++    client_surface_present(client);
++}
++
++static void *dxmt_create_metal_view(HWND hwnd, void *device)
++{
++    struct client_surface *client;
++
++    if (!(client = get_unused_client_surface(hwnd, 0, FALSE))) return NULL;
++    if (!macdrv_client_surface_acquire_metal_swapchain(impl_from_client_surface(client)))
++    {
++        ERR("no Metal view for window %p\n", hwnd);
++        client_surface_release(client);
++        return NULL;
++    }
++    use_window_client_surface(client, TRUE);
++    macdrv_set_next_drawable_callback(dxmt_get_metal_layer(client), dxmt_next_drawable, client);
++    TRACE("hwnd %p, device %p: %s\n", hwnd, device, debugstr_client_surface(client));
++    return client;
++}
++
++static void dxmt_release_metal_view(void *view)
++{
++    struct client_surface *client = view;
++
++    TRACE("%s\n", debugstr_client_surface(client));
++    macdrv_set_next_drawable_callback(dxmt_get_metal_layer(client), NULL, NULL);
++    use_window_client_surface(client, FALSE);
++    client_surface_release(client);
++}
++
++__attribute__((visibility("default"))) const struct
++{
++    void *init_display_devices;
++    struct dxmt_win_data *(*get_win_data)(HWND);
++    void (*release_win_data)(struct dxmt_win_data *);
++    void *get_cocoa_window;
++    void *create_metal_device;
++    void *release_metal_device;
++    void *(*view_create_metal_view)(HWND, void *);
++    void *(*view_get_metal_layer)(void *);
++    void (*view_release_metal_view)(void *);
++    void *on_main_thread;
++} macdrv_functions =
++{
++    .get_win_data = dxmt_get_win_data,
++    .release_win_data = dxmt_release_win_data,
++    .view_create_metal_view = dxmt_create_metal_view,
++    .view_get_metal_layer = dxmt_get_metal_layer,
++    .view_release_metal_view = dxmt_release_metal_view,
++};
+--- a/dlls/winemac.drv/macdrv_cocoa.h
++++ b/dlls/winemac.drv/macdrv_cocoa.h
+@@ -496,6 +496,7 @@
+ extern WineMetalSwapChain_id macdrv_create_view_swapchain(WineContentView *view);
+ extern WineMetalSwapChain_id macdrv_create_offscreen_swapchain(void* hwnd, CGRect bounds);
+ extern CAMetalLayer *macdrv_swapchain_get_layer(WineMetalSwapChain_id swapchain);
++extern void macdrv_set_next_drawable_callback(CAMetalLayer *layer, void (*callback)(void *context), void *context);
+ extern void macdrv_destroy_swapchain(WineMetalSwapChain_id swapchain);
+ extern void macdrv_window_create_ca_layer_host_view(WineWindow *window, unsigned int context_id);
+ extern void macdrv_window_release_ca_layer_host_view(WineWindow *window, unsigned int context_id);
+--- a/include/wine/gdi_driver.h
++++ b/include/wine/gdi_driver.h
+@@ -286,6 +286,8 @@
+ W32KAPI void client_surface_add_ref( struct client_surface *surface );
+ W32KAPI void client_surface_release( struct client_surface *surface );
+ W32KAPI void client_surface_present( struct client_surface *surface );
++W32KAPI void use_window_client_surface( struct client_surface *surface, BOOL use );
++W32KAPI struct client_surface *get_unused_client_surface( HWND hwnd, int format, BOOL raw );
+ W32KAPI void update_client_surfaces( HWND hwnd );
+ W32KAPI void detach_client_surfaces( HWND hwnd );
+ 

@@ -16,8 +16,11 @@ outside this folder. The path to the folder must not contain spaces.
 
 ## Contents
 Wine 11.23 with i386 and x86_64 Windows parts, FreeType, GnuTLS (with GMP, Nettle and Libtasn1), SDL (game controllers),
-GStreamer and FFmpeg (video and audio), MoltenVK, Wine Mono and
-Wine Gecko. MoltenVK, Mono and Gecko are the official prebuilt files; the rest is compiled from source.
+GStreamer and FFmpeg (video and audio), DXMT, MoltenVK, Wine Mono and
+Wine Gecko. DXMT, MoltenVK, Mono and Gecko are the official prebuilt files; the rest is compiled from source.
+
+Wine uses its own Direct3D unless a bottle contains the DXMT files: copy `share/dxmt/x64/*.dll` to `system32` and
+`share/dxmt/x32/*.dll` to `syswow64`, then run with `WINEDLLOVERRIDES="d3d11,d3d10core,dxgi=n,b"`.
 
 ## Patches
 `build.sh` applies every file in `patches/`, in order, to a fresh copy of the Wine source. Each file explains its reason at the top.
@@ -25,13 +28,15 @@ Wine Gecko. MoltenVK, Mono and Gecko are the official prebuilt files; the rest i
 | Patch | Fixes |
 |---|---|
 | `0001-wow64cpu-rosetta-mode-switch` | 32-bit `.NET` programs hang at startup on Apple silicon |
+| `0002-winemac-dxmt` | Lets DXMT (Direct3D 10 and 11 on Metal) draw in a window |
 
 After adding or changing a patch, delete `work/build/wine-configure.done` and `work/build/wine-make.done`, then build again.
 
 ## Testing
 `test.sh` creates a bottle, runs the 64-bit and 32-bit command line, then compiles `tests/net.cs` with Mono and runs it for
 x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`. Last, `tests/video.c` plays an H.264 and a WMV
-video through Media Foundation and DirectShow and checks the colours of the frames and the sound.
+video through Media Foundation and DirectShow and checks the colours of the frames and the sound. `tests/d3d11.c` draws with
+Direct3D 11 on DXMT and reads the pixels back; whether they reach the screen has to be checked by eye.
 
 ## Publishing
 GitHub Actions builds and tests every change on `main`. To publish, raise `REVISION` if this Wine version was published

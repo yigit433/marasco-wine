@@ -25,6 +25,8 @@ gst-plugins-good-1.28.10.tar.xz sha256 1d5b4eadb355abebc73007431040802697331f508
 gst-plugins-bad-1.28.10.tar.xz sha256 d1f977b31a955f2e4056bf76e4140aedb6514dd4ac6cf827677053b6778b37ae https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-1.28.10.tar.xz
 gst-plugins-ugly-1.28.10.tar.xz sha256 4805392d6f87d745642ffab4ff65cfbb8fb2b99f973400e3ecea4efb3642f3b0 https://gstreamer.freedesktop.org/src/gst-plugins-ugly/gst-plugins-ugly-1.28.10.tar.xz
 gst-libav-1.28.10.tar.xz sha256 0a1988dff6fee52a238544187c58a843091d054b2c93bcb559cb505153930153 https://gstreamer.freedesktop.org/src/gst-libav/gst-libav-1.28.10.tar.xz
+dxmt-v0.81.tar.gz sha256 476e59eccd974c3dc74510ea8a9d8d923684414ff1a67c3c76d919cc05eccbe3 https://github.com/3Shain/dxmt/releases/download/v0.81/dxmt-v0.81.tar.gz
+dxmt-0.81-sources.tar.gz sha256 47ca0408c2811fa2a8d61b7102ec32be75ea65393559ee73d4d54e6cfee620bc https://github.com/3Shain/dxmt/archive/refs/tags/v0.81.tar.gz
 wine-mono-11.3.0-x86.tar.xz sha256 54a1b0111c3fe4b785eae688af94d27e64995707ad648b6fee8000381b80d298 https://dl.winehq.org/wine/wine-mono/11.3.0/wine-mono-11.3.0-x86.tar.xz
 wine-gecko-2.47.4-x86.tar.xz sha256 2cfc8d5c948602e21eff8a78613e1826f2d033df9672cace87fed56e8310afb6 https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86.tar.xz
 wine-gecko-2.47.4-x86_64.tar.xz sha256 fd88fc7e537d058d7a8abf0c1ebc90c574892a466de86706a26d254710a82814 https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86_64.tar.xz

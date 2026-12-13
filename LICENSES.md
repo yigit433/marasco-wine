@@ -15,6 +15,7 @@ The scripts and patches in marasco-wine, like Wine, are under the GNU LGPL 2.1 o
 | proxy-libintl 0.5 | LGPL 2 or later | in the sources archive |
 | PCRE2 10.49 | BSD 3-Clause | in the sources archive |
 | libffi 3.8.3 | MIT | in the sources archive |
+| DXMT 0.81 (official build, builtin mark removed) | LGPL 2.1 or later; contains LLVM (Apache 2.0 with LLVM exception) | in the sources archive |
 | MoltenVK 1.4.2 (official build) | Apache 2.0 | https://github.com/KhronosGroup/MoltenVK/tree/v1.4.2 |
 | Wine Mono 11.3.0 (official build) | several, listed in its source | https://dl.winehq.org/wine/wine-mono/11.3.0/ |
 | Wine Gecko 2.47.4 (official build) | MPL 2.0 and others, listed in its source | https://dl.winehq.org/wine/wine-gecko/2.47.4/ |

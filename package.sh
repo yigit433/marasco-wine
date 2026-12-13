@@ -33,6 +33,20 @@ for file in "$out"/lib/wine/x86_64-unix/*.so; do relocate "$file" ../../; done
 relocate "$out/libexec/gstreamer-1.0/gst-plugin-scanner" ../../lib/
 lipo "$out/lib/libMoltenVK.dylib" -thin x86_64 -output "$out/lib/libMoltenVK.dylib"
 
+# DXMT: Direct3D 10 and 11 on Metal. winemetal belongs to Wine; the other DLLs are copied to a bottle that uses DXMT. Their
+# "Wine builtin DLL" mark is removed because Wine would otherwise load its own file instead of the one in the bottle.
+rm -rf "$root/work/build/dxmt"; mkdir -p "$root/work/build/dxmt"; tar -xf "$src/dxmt-v0.81.tar.gz" -C "$root/work/build/dxmt" --strip-components 1
+rm -rf "$root/work/build/dxmt-license"; mkdir "$root/work/build/dxmt-license"
+tar -xf "$src/dxmt-0.81-sources.tar.gz" -C "$root/work/build/dxmt-license" --strip-components 1 dxmt-0.81/LICENSE dxmt-0.81/COPYING.LIB
+cp "$root/work/build/dxmt/x86_64-unix/winemetal.so" "$out/lib/wine/x86_64-unix/"
+for arch in x64:x86_64 x32:i386; do
+    from=$root/work/build/dxmt/${arch#*:}-windows; to=$out/share/dxmt/${arch%%:*}; mkdir -p "$to"
+    cp "$from/winemetal.dll" "$out/lib/wine/${arch#*:}-windows/"
+    for dll in d3d11 d3d10core dxgi; do
+        cp "$from/$dll.dll" "$to/"; printf '%32s' | tr ' ' '\0' | dd of="$to/$dll.dll" bs=1 seek=64 conv=notrunc 2>/dev/null
+    done
+done
+
 mkdir -p "$out/share/wine/mono" "$out/share/wine/gecko"
 tar -xf "$src/wine-mono-11.3.0-x86.tar.xz" -C "$out/share/wine/mono"
 for arch in x86 x86_64; do tar -xf "$src/wine-gecko-2.47.4-$arch.tar.xz" -C "$out/share/wine/gecko"; done
@@ -46,7 +60,7 @@ for item in \
     ffmpeg:ffmpeg-8.1.4/{LICENSE.md,COPYING.LGPLv2.1} glib:glib-2.86.5/COPYING libffi:libffi-3.8.3/LICENSE pcre2:pcre2-10.49/LICENCE.md \
     proxy-libintl:glib-2.86.5/subprojects/proxy-libintl/COPYING gstreamer:gstreamer-1.28.10/COPYING \
     gst-plugins-{base:gst-plugins-base,good:gst-plugins-good,bad:gst-plugins-bad,ugly:gst-plugins-ugly}-1.28.10/COPYING \
-    gst-libav:gst-libav-1.28.10/COPYING; do
+    gst-libav:gst-libav-1.28.10/COPYING dxmt:dxmt-license/{LICENSE,COPYING.LIB}; do
     mkdir -p "$licenses/${item%%:*}"; cp "$root/work/build/${item#*:}" "$licenses/${item%%:*}/"
 done
 

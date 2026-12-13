@@ -33,4 +33,12 @@ for arch in i686 x86_64; do
         -lmfplat -lmfreadwrite -lmfuuid -lstrmiids -lole32 -lshell32 -luuid
     for file in h264.mp4 wmv2.wmv; do for api in mf ds; do run 120 video-$arch.exe $api "Z:$root/tests/$file"; done; done
 done
+# Direct3D 11 with DXMT, set up like Marasco does it: its DLLs are copied to the bottle.
+for arch in i686:x32:syswow64 x86_64:x64:system32; do
+    IFS=: read -r compiler folder system <<< "$arch"; echo "== Direct3D 11 $compiler"
+    cp "$root/out/wine/share/dxmt/$folder/"*.dll "$WINEPREFIX/drive_c/windows/$system/"
+    "$root/work/tools/mingw/bin/$compiler-w64-mingw32-clang" -O2 -o d3d11-$compiler.exe "$root/tests/d3d11.c" \
+        -ld3d11 -ldxgi -ld3dcompiler_47 -ldxguid -luuid
+    WINEDLLOVERRIDES="$WINEDLLOVERRIDES;d3d11,d3d10core,dxgi=n" DXMT_LOG_PATH=none run 120 d3d11-$compiler.exe
+done
 echo "all tests passed"
