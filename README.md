@@ -1,12 +1,14 @@
 # marasco-wine
 
-Build recipe for the Intel (x86_64) Wine used by [Marasco](https://github.com/yigit433/Marasco). It is Wine 11.23 with the changes in
-`patches/`.
+Builds an Intel (x86_64) Wine for [Marasco](https://github.com/yigit433/Marasco). It is Wine 11.23 with the changes in `patches/`.
+Marasco and this repository are not affiliated with WineHQ.
 
 ```bash
 ./fetch.sh     # downloads the sources in sources.txt and checks their digests
 ./build.sh     # builds the tools, libraries and Wine (work/)
 ./package.sh   # creates a relocatable folder (out/wine)
+./test.sh      # runs it in a temporary bottle
+./archive.sh   # packs it and the matching sources for publishing
 ```
 
 It needs an Apple silicon Mac with Rosetta 2, the Xcode Command Line Tools and about 5 GB of space. Nothing is installed
@@ -26,8 +28,16 @@ Wine Gecko. MoltenVK, Mono and Gecko are the official prebuilt files; the rest i
 After adding or changing a patch, delete `work/build/wine-configure.done` and `work/build/wine-make.done`, then build again.
 
 ## Testing
-`tests/net.cs` checks exceptions, threads, HTTPS and a window in `.NET`. Compile it with the `csc.exe` in a bottle, for both
-x86 and x64; it prints `PASS`.
+`test.sh` creates a bottle, runs the 64-bit and 32-bit command line, then compiles `tests/net.cs` with Mono and runs it for
+x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`.
+
+## Publishing
+GitHub Actions builds and tests every change on `main`. To publish, raise `REVISION` if this Wine version was published
+before, commit, then push the tag `<Wine version>-<REVISION>`, such as `11.23-1`. The release contains the package, its
+sources and their SHA-256 digests. Marasco pins the digest, so never replace the files of a published release.
 
 ## Missing
 Not included yet: SDL (game controllers), GStreamer (media playback) and gettext (translations of Wine's own windows).
+
+## Licence
+LGPL 2.1 or later, like Wine. `LICENSES.md` lists the licences of everything in the package.

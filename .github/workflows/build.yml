@@ -1,0 +1,57 @@
+name: Build
+
+# A tag such as 11.23-1 also publishes a release. It must match the Wine version and REVISION.
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "11.23-$(cat REVISION)"
+      - run: softwareupdate --install-rosetta --agree-to-license
+      - run: ./fetch.sh
+      - run: ./build.sh
+      - run: ./package.sh
+      - run: ./test.sh
+      - run: ./archive.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marasco-wine
+          path: out/marasco-wine-*
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: work/log
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: marasco-wine
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check marasco-wine-*-SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" marasco-wine-* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Wine $GITHUB_REF_NAME" --notes "Intel (x86_64) Wine for Marasco, built by GitHub Actions from this tag. Needs an Apple silicon Mac with Rosetta 2 and macOS 14 or later."
