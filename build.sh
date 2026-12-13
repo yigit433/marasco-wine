@@ -64,7 +64,9 @@ step gnutls gnutls
 step moltenvk moltenvk
 
 wine_configure() {
+    rm -rf wine-11.23
     tar -xf "$src/wine-11.23.tar.xz"
+    for patch in "$root"/patches/*.patch; do patch -d wine-11.23 -p1 < "$patch"; done
     rm -rf wine-build; mkdir wine-build; cd wine-build
     export PATH=$PATH:$tools/mingw/bin  # last: it also has a "clang"
     # rpath: the .so files live in lib/wine/x86_64-unix and load the bundled libraries from lib/.

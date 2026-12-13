@@ -1,0 +1,133 @@
+wow64cpu: Repeat far jumps that Rosetta performs without switching mode.
+
+Rosetta 2 sometimes jumps to the right address but stays in the previous mode, so 64-bit code
+runs as 32-bit code or the reverse. 32-bit .NET programs always hit this while Mono starts.
+https://bugs.winehq.org/show_bug.cgi?id=58197 appears to describe the same problem.
+
+--- a/dlls/wow64cpu/cpu.c	2026-12-13 10:47:17
++++ b/dlls/wow64cpu/cpu.c	2026-12-13 10:47:17
+@@ -50,6 +50,7 @@
+ 
+ UINT cs32_sel = 0;
+ UINT ss32_sel = 0;
++struct { DWORD addr; WORD cs; } return_32 = { 0 };
+ 
+ static USHORT cs64_sel;
+ static USHORT ds64_sel;
+@@ -164,7 +165,37 @@
+ }
+ 
+ 
++/* Rosetta sometimes performs a far jump without switching between 32-bit and 64-bit mode.
++ * The far jump targets below therefore start with bytes that work in both modes:
++ *
++ *   49 b9 00 00 00 00   32-bit: decl %ecx; movl $0,%ecx
++ *   eb xx 90 90         32-bit: jmp xx
++ *
++ * In 64-bit mode, all of it is a single "movabsq $imm64,%r9". If the mode is wrong, the
++ * switch is repeated with a far return. %ecx, %edx and %r9 are free at these points.
++ */
++
+ /**********************************************************************
++ *           return_to_32
++ *
++ * Return to the 32-bit code at %edx.
++ */
++extern void WINAPI return_to_32(void);
++__ASM_GLOBAL_FUNC( return_to_32,
++                   ".byte 0x49,0xb9,0,0,0,0,0xeb,.Lreturn_to_32_jump-.Lreturn_to_32_start\n"
++                   ".Lreturn_to_32_start:\n\t"
++                   "nop\n\tnop\n\t"
++                   /* still in 64-bit mode */
++                   "movzwl cs32_sel(%rip),%ecx\n\t"
++                   "pushq %rcx\n\t"
++                   "leaq .Lreturn_to_32_jump(%rip),%rcx\n\t"
++                   "pushq %rcx\n\t"
++                   "lretq\n"
++                   ".Lreturn_to_32_jump:\n\t"
++                   "jmp *%rdx" )  /* jmp *%edx in 32-bit mode */
++
++
++/**********************************************************************
+  *           syscall_32to64
+  *
+  * Execute a 64-bit syscall from 32-bit code, then return to 32-bit.
+@@ -178,6 +209,20 @@
+                    ".seh_pushreg %rdi\n\t"
+                    ".seh_stackalloc 0x28\n\t"
+                    ".seh_endprologue\n\t"
++                   ".byte 0x49,0xb9,0,0,0,0,0xeb,.Lsyscall_32to64_retry-.Lsyscall_32to64_start\n"
++                   ".Lsyscall_32to64_start:\n\t"
++                   "nop\n\tnop\n\t"
++                   "jmp .Lsyscall_32to64_main\n"
++                   ".Lsyscall_32to64_retry:\n\t"
++                   ".code32\n\t"           /* still in 32-bit mode */
++                   "call 1f\n"
++                   "1:\tpopl %ecx\n\t"
++                   "pushl cs64_sel-1b(%ecx)\n\t"
++                   "leal .Lsyscall_32to64_main-1b(%ecx),%ecx\n\t"
++                   "pushl %ecx\n\t"
++                   "lretl\n\t"
++                   ".code64\n"
++                   ".Lsyscall_32to64_main:\n\t"
+                    "xchgq %r14,%rsp\n\t"
+                    "movl %edi,0x9c(%r13)\n\t"   /* context->Edi */
+                    "movl %esi,0xa0(%r13)\n\t"   /* context->Esi */
+@@ -205,12 +250,9 @@
+                    "btrl $0,-4(%r13)\n\t"       /* cpu->Flags & WOW64_CPURESERVED_FLAG_RESET_STATE */
+                    "jc .Lsyscall_32to64_return\n\t"
+                    "movl 0xb8(%r13),%edx\n\t"   /* context->Eip */
+-                   "movl %edx,(%rsp)\n\t"
+-                   "movl 0xbc(%r13),%edx\n\t"   /* context->SegCs */
+-                   "movl %edx,4(%rsp)\n\t"
+                    "movl 0xc4(%r13),%r14d\n\t"  /* context->Esp */
+                    "xchgq %r14,%rsp\n\t"
+-                   "ljmp *(%r14)\n"
++                   "ljmp *return_32(%rip)\n"
+                    ".Lsyscall_32to64_return:\n\t"
+                    "movq %rsp,%r14\n\t"
+                    "movl 0xa8(%r13),%edx\n\t"   /* context->Edx */
+@@ -246,6 +288,20 @@
+                    ".seh_pushreg %rdi\n\t"
+                    ".seh_stackalloc 0x28\n\t"
+                    ".seh_endprologue\n\t"
++                   ".byte 0x49,0xb9,0,0,0,0,0xeb,.Lunix_call_32to64_retry-.Lunix_call_32to64_start\n"
++                   ".Lunix_call_32to64_start:\n\t"
++                   "nop\n\tnop\n\t"
++                   "jmp .Lunix_call_32to64_main\n"
++                   ".Lunix_call_32to64_retry:\n\t"
++                   ".code32\n\t"           /* still in 32-bit mode */
++                   "call 1f\n"
++                   "1:\tpopl %ecx\n\t"
++                   "pushl cs64_sel-1b(%ecx)\n\t"
++                   "leal .Lunix_call_32to64_main-1b(%ecx),%ecx\n\t"
++                   "pushl %ecx\n\t"
++                   "lretl\n\t"
++                   ".code64\n"
++                   ".Lunix_call_32to64_main:\n\t"
+                    "xchgq %r14,%rsp\n\t"
+                    "movl %edi,0x9c(%r13)\n\t"   /* context->Edi */
+                    "movl %esi,0xa0(%r13)\n\t"   /* context->Esi */
+@@ -265,12 +321,9 @@
+                    "btrl $0,-4(%r13)\n\t"       /* cpu->Flags & WOW64_CPURESERVED_FLAG_RESET_STATE */
+                    "jc .Lsyscall_32to64_return\n\t"
+                    "movl 0xb8(%r13),%edx\n\t"   /* context->Eip */
+-                   "movl %edx,(%rsp)\n\t"
+-                   "movl 0xbc(%r13),%edx\n\t"   /* context->SegCs */
+-                   "movl %edx,4(%rsp)\n\t"
+                    "movl 0xc4(%r13),%r14d\n\t"  /* context->Esp */
+                    "xchgq %r14,%rsp\n\t"
+-                   "ljmp *(%r14)" )
++                   "ljmp *return_32(%rip)" )
+ 
+ 
+ /**********************************************************************
+@@ -334,6 +387,8 @@
+     RtlWow64GetThreadContext( GetCurrentThread(), &context_i386 );
+     cs32_sel = context_i386.SegCs;
+     ss32_sel = context_i386.SegSs;
++    return_32.addr = PtrToUlong( return_to_32 );
++    return_32.cs = cs32_sel;
+ 
+     thunk->syscall_thunk.ljmp  = 0xff;
+     thunk->syscall_thunk.modrm = 0x2d;
