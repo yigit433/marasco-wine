@@ -16,7 +16,7 @@ outside this folder. The path to the folder must not contain spaces.
 
 ## Contents
 Wine 11.23 with i386 and x86_64 Windows parts, FreeType, GnuTLS (with GMP, Nettle and Libtasn1), SDL (game controllers),
-MoltenVK, Wine Mono and
+GStreamer and FFmpeg (video and audio), MoltenVK, Wine Mono and
 Wine Gecko. MoltenVK, Mono and Gecko are the official prebuilt files; the rest is compiled from source.
 
 ## Patches
@@ -30,7 +30,8 @@ After adding or changing a patch, delete `work/build/wine-configure.done` and `w
 
 ## Testing
 `test.sh` creates a bottle, runs the 64-bit and 32-bit command line, then compiles `tests/net.cs` with Mono and runs it for
-x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`.
+x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`. Last, `tests/video.c` plays an H.264 and a WMV
+video through Media Foundation and DirectShow and checks the colours of the frames and the sound.
 
 ## Publishing
 GitHub Actions builds and tests every change on `main`. To publish, raise `REVISION` if this Wine version was published
@@ -38,7 +39,7 @@ before, commit, then push the tag `<Wine version>-<REVISION>`, such as `11.23-1`
 sources and their SHA-256 digests. Marasco pins the digest, so never replace the files of a published release.
 
 ## Missing
-Not included yet: GStreamer (media playback) and gettext (translations of Wine's own windows).
+Not included yet: H.264 encoding and gettext (translations of Wine's own windows).
 
 ## Licence
 LGPL 2.1 or later, like Wine. `LICENSES.md` lists the licences of everything in the package.

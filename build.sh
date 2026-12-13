@@ -54,6 +54,68 @@ sdl() {
     ./configure "${intel[@]}" --prefix="$deps" --disable-static --disable-audio --disable-render --disable-video-x11 --disable-video-vulkan
     make -j"$jobs"; make install
 }
+
+# Video: FFmpeg decodes, GStreamer connects it to Wine. Only the parts that Wine uses are built.
+ninja() { unpack ninja-1.13.2 gz; python3 configure.py --bootstrap; cp ninja "$tools/bin/"; }
+nasm() { unpack nasm-3.02 xz; ./configure --prefix="$tools"; make -j"$jobs"; make install; }
+meson() {
+    rm -rf "$tools/meson" "$tools/python"; mkdir -p "$tools/meson" "$tools/python"
+    tar -xf "$src/meson-1.11.2.tar.gz" -C "$tools/meson" --strip-components 1
+    tar -xf "$src/packaging-25.0.tar.gz" -C "$tools/python" --strip-components 2 packaging-25.0/src/packaging
+    cat > "$tools/intel.ini" <<EOF
+[binaries]
+c = ['clang', '-arch', 'x86_64']
+cpp = ['clang++', '-arch', 'x86_64']
+objc = ['clang', '-arch', 'x86_64']
+objcpp = ['clang++', '-arch', 'x86_64']
+ar = 'ar'
+strip = 'strip'
+pkg-config = '$tools/bin/pkg-config'
+[properties]
+needs_exe_wrapper = false
+pkg_config_libdir = '$deps/lib/pkgconfig'
+[host_machine]
+system = 'darwin'
+subsystem = 'macos'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'
+EOF
+}
+# meson_install <option> …: builds and installs the project in the current folder
+meson_install() {
+    export PYTHONPATH=$tools/python
+    python3 "$tools/meson/meson.py" setup _build --cross-file "$tools/intel.ini" --prefix="$deps" --libdir=lib --buildtype=release \
+        --wrap-mode=nodownload --auto-features=disabled "$@"
+    "$tools/bin/ninja" -C _build -j"$jobs"; "$tools/bin/ninja" -C _build install
+}
+libffi() { unpack libffi-3.8.3 gz; ./configure "${intel[@]}" --prefix="$deps" --disable-static --disable-docs; make -j"$jobs"; make install; }
+pcre2() { unpack pcre2-10.49 gz; ./configure "${intel[@]}" --prefix="$deps" --disable-static --enable-jit; make -j"$jobs"; make install; }
+glib() {
+    unpack glib-2.86.5 xz
+    mkdir subprojects/proxy-libintl; tar -xf "$src/proxy-libintl-0.5.tar.gz" -C subprojects/proxy-libintl --strip-components 1
+    meson_install -Dtests=false
+}
+ffmpeg() {
+    unpack ffmpeg-8.1.4 xz
+    ./configure --prefix="$deps" --enable-cross-compile --arch=x86_64 --target-os=darwin --cc="clang -arch x86_64" \
+        --x86asmexe="$tools/bin/nasm" --enable-shared --disable-{static,autodetect,programs,doc,avdevice,network,encoders,muxers,protocols,filters} \
+        --enable-zlib --enable-filter=yadif
+    make -j"$jobs"; make install
+}
+gstreamer() { unpack gstreamer-1.28.10 xz; meson_install -Dtools=enabled; }
+gst_base() {
+    unpack gst-plugins-base-1.28.10 xz
+    meson_install -D{audioconvert,audioresample,playback,typefind,videoconvertscale,volume}=enabled
+}
+gst_good() {
+    unpack gst-plugins-good-1.28.10 xz
+    meson_install -D{audioparsers,avi,deinterlace,flv,id3demux,isomp4,matroska,videofilter,wavparse}=enabled
+}
+gst_bad() { unpack gst-plugins-bad-1.28.10 xz; meson_install -D{mpegdemux,mpegtsdemux,videoparsers}=enabled; }
+gst_ugly() { unpack gst-plugins-ugly-1.28.10 xz; meson_install -Dasfdemux=enabled; }
+gst_libav() { unpack gst-libav-1.28.10 xz; meson_install; }
+
 moltenvk() {
     tar -xf "$src/MoltenVK-macos.tar"
     cp MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib "$deps/lib/"
@@ -69,6 +131,19 @@ step libtasn1 libtasn1
 step gnutls gnutls
 step sdl sdl
 step moltenvk moltenvk
+step ninja ninja
+step nasm nasm
+step meson meson
+step libffi libffi
+step pcre2 pcre2
+step glib glib
+step ffmpeg ffmpeg
+step gstreamer gstreamer
+step gst-base gst_base
+step gst-good gst_good
+step gst-bad gst_bad
+step gst-ugly gst_ugly
+step gst-libav gst_libav
 
 wine_configure() {
     rm -rf wine-11.23
@@ -78,8 +153,8 @@ wine_configure() {
     export PATH=$PATH:$tools/mingw/bin  # last: it also has a "clang"
     # rpath: the .so files live in lib/wine/x86_64-unix and load the bundled libraries from lib/.
     ../wine-11.23/configure "${intel[@]}" --prefix="$out" --enable-archs=i386,x86_64 --disable-tests \
-        --with-{coreaudio,freetype,gnutls,mingw,opencl,pcsclite,pthread,sdl,vulkan} \
-        --without-{alsa,capi,cups,dbus,ffmpeg,fontconfig,gettextpo,gphoto,gssapi,gstreamer,inotify,krb5,netapi,oss,pcap,pulse,sane,udev,usb,v4l2,wayland,x} \
+        --with-{coreaudio,ffmpeg,freetype,gnutls,gstreamer,mingw,opencl,pcsclite,pthread,sdl,vulkan} \
+        --without-{alsa,capi,cups,dbus,fontconfig,gettextpo,gphoto,gssapi,inotify,krb5,netapi,oss,pcap,pulse,sane,udev,usb,v4l2,wayland,x} \
         CFLAGS=-O2 CROSSCFLAGS=-O2 CPPFLAGS="-I$deps/include" \
         LDFLAGS="-L$deps/lib -Wl,-rpath,@loader_path/../../"
 }

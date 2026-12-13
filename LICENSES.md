@@ -9,6 +9,12 @@ The scripts and patches in marasco-wine, like Wine, are under the GNU LGPL 2.1 o
 | GnuTLS 3.8.14, Libtasn1 4.21.0 | LGPL 2.1 or later | in the sources archive |
 | GMP 6.3.0, Nettle 4.0 | LGPL 3 or later, or GPL 2 or later | in the sources archive |
 | SDL 2.32.10 | zlib License | in the sources archive |
+| GStreamer 1.28.10 (core, base, good, bad, ugly and libav plugins) | LGPL 2.1 or later | in the sources archive |
+| FFmpeg 8.1.4, built without its GPL parts | LGPL 2.1 or later | in the sources archive |
+| GLib 2.86.5 | LGPL 2.1 or later | in the sources archive |
+| proxy-libintl 0.5 | LGPL 2 or later | in the sources archive |
+| PCRE2 10.49 | BSD 3-Clause | in the sources archive |
+| libffi 3.8.3 | MIT | in the sources archive |
 | MoltenVK 1.4.2 (official build) | Apache 2.0 | https://github.com/KhronosGroup/MoltenVK/tree/v1.4.2 |
 | Wine Mono 11.3.0 (official build) | several, listed in its source | https://dl.winehq.org/wine/wine-mono/11.3.0/ |
 | Wine Gecko 2.47.4 (official build) | MPL 2.0 and others, listed in its source | https://dl.winehq.org/wine/wine-gecko/2.47.4/ |

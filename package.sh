@@ -7,15 +7,30 @@ export PATH=$root/work/tools/bin:/usr/bin:/bin:/usr/sbin:/sbin:$root/work/tools/
 rm -rf "$out"
 make -C "$root/work/build/wine-build" install-lib >"$root/work/log/wine-install.log" 2>&1
 
-for name in libfreetype.6 libgmp.10 libnettle.9 libhogweed.7 libtasn1.6 libgnutls.30 libSDL2-2.0.0 libMoltenVK; do
-    cp -L "$deps/lib/$name.dylib" "$out/lib/"
-    library=$out/lib/$name.dylib
-    chmod u+w "$library"
-    install_name_tool 2>/dev/null -id "@rpath/$name.dylib" "$library"
-    otool -L "$library" | awk -v deps="$deps/" 'index($1, deps) == 1 { print $1 }' | while read -r old; do
-        install_name_tool 2>/dev/null -change "$old" "@loader_path/$(basename "$old")" "$library"
+# Libraries that Wine opens by name, the GStreamer plugins and the program that lists them.
+for name in libfreetype.6 libgnutls.30 libSDL2-2.0.0 libMoltenVK; do cp -L "$deps/lib/$name.dylib" "$out/lib/"; done
+mkdir -p "$out/lib/gstreamer-1.0" "$out/libexec/gstreamer-1.0"
+cp "$deps"/lib/gstreamer-1.0/*.dylib "$out/lib/gstreamer-1.0/"
+cp "$deps/libexec/gstreamer-1.0/gst-plugin-scanner" "$out/libexec/gstreamer-1.0/"
+
+# relocate <file> <path to lib>: copies the libraries from work/deps that the file needs and refers to them relatively
+relocate() {
+    local file=$1 lib=$2 old name
+    chmod u+w "$file"
+    case $file in *.dylib) install_name_tool 2>/dev/null -id "@rpath/$(basename "$file")" "$file" ;; esac
+    otool -l "$file" | awk -v deps="$deps/" '$1 == "path" && index($2, deps) == 1 { print $2 }' | while read -r old; do
+        install_name_tool 2>/dev/null -delete_rpath "$old" "$file"
     done
-done
+    for old in $(otool -L "$file" | awk -v deps="$deps/" 'index($1, deps) == 1 { print $1 }'); do
+        name=$(basename "$old")
+        install_name_tool 2>/dev/null -change "$old" "@loader_path/$lib$name" "$file"
+        [ -f "$out/lib/$name" ] || { cp -L "$old" "$out/lib/$name"; relocate "$out/lib/$name" ""; }
+    done
+}
+for file in "$out"/lib/*.dylib; do relocate "$file" ""; done
+for file in "$out"/lib/gstreamer-1.0/*.dylib; do relocate "$file" ../; done
+for file in "$out"/lib/wine/x86_64-unix/*.so; do relocate "$file" ../../; done
+relocate "$out/libexec/gstreamer-1.0/gst-plugin-scanner" ../../lib/
 lipo "$out/lib/libMoltenVK.dylib" -thin x86_64 -output "$out/lib/libMoltenVK.dylib"
 
 mkdir -p "$out/share/wine/mono" "$out/share/wine/gecko"
@@ -27,11 +42,15 @@ licenses=$out/share/licenses; mkdir -p "$licenses"; cp "$root/LICENSES.md" "$lic
 for item in \
     wine:wine-11.23/{LICENSE,COPYING.LIB,AUTHORS} freetype:freetype-2.15.0/{LICENSE.TXT,docs/FTL.TXT} MoltenVK:MoltenVK/LICENSE \
     SDL2:SDL2-2.32.10/LICENSE.txt gmp:gmp-6.3.0/COPYING{v2,v3,.LESSERv3} nettle:nettle-4.0/COPYING{v2,v3,.LESSERv3} \
-    gnutls:gnutls-3.8.14/COPYING{,.LESSERv2} libtasn1:libtasn1-4.21.0/COPYING{,.LESSERv2}; do
+    gnutls:gnutls-3.8.14/COPYING{,.LESSERv2} libtasn1:libtasn1-4.21.0/COPYING{,.LESSERv2} \
+    ffmpeg:ffmpeg-8.1.4/{LICENSE.md,COPYING.LGPLv2.1} glib:glib-2.86.5/COPYING libffi:libffi-3.8.3/LICENSE pcre2:pcre2-10.49/LICENCE.md \
+    proxy-libintl:glib-2.86.5/subprojects/proxy-libintl/COPYING gstreamer:gstreamer-1.28.10/COPYING \
+    gst-plugins-{base:gst-plugins-base,good:gst-plugins-good,bad:gst-plugins-bad,ugly:gst-plugins-ugly}-1.28.10/COPYING \
+    gst-libav:gst-libav-1.28.10/COPYING; do
     mkdir -p "$licenses/${item%%:*}"; cp "$root/work/build/${item#*:}" "$licenses/${item%%:*}/"
 done
 
-find "$out/bin" "$out/lib" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -name wine \) | while read -r file; do
+find "$out/bin" "$out/lib" "$out/libexec" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -path '*/libexec/*' -o -name wine \) | while read -r file; do
     file -b "$file" | grep -q Mach-O || continue
     strip -x "$file" 2>/dev/null
     codesign --force --sign - "$file" 2>/dev/null
