@@ -7,7 +7,7 @@ export PATH=$root/work/tools/bin:/usr/bin:/bin:/usr/sbin:/sbin:$root/work/tools/
 rm -rf "$out"
 make -C "$root/work/build/wine-build" install-lib >"$root/work/log/wine-install.log" 2>&1
 
-for name in libfreetype.6 libgmp.10 libnettle.9 libhogweed.7 libtasn1.6 libgnutls.30 libMoltenVK; do
+for name in libfreetype.6 libgmp.10 libnettle.9 libhogweed.7 libtasn1.6 libgnutls.30 libSDL2-2.0.0 libMoltenVK; do
     cp -L "$deps/lib/$name.dylib" "$out/lib/"
     library=$out/lib/$name.dylib
     chmod u+w "$library"
@@ -26,7 +26,7 @@ for arch in x86 x86_64; do tar -xf "$src/wine-gecko-2.47.4-$arch.tar.xz" -C "$ou
 licenses=$out/share/licenses; mkdir -p "$licenses"; cp "$root/LICENSES.md" "$licenses/README.md"
 for item in \
     wine:wine-11.23/{LICENSE,COPYING.LIB,AUTHORS} freetype:freetype-2.15.0/{LICENSE.TXT,docs/FTL.TXT} MoltenVK:MoltenVK/LICENSE \
-    gmp:gmp-6.3.0/COPYING{v2,v3,.LESSERv3} nettle:nettle-4.0/COPYING{v2,v3,.LESSERv3} \
+    SDL2:SDL2-2.32.10/LICENSE.txt gmp:gmp-6.3.0/COPYING{v2,v3,.LESSERv3} nettle:nettle-4.0/COPYING{v2,v3,.LESSERv3} \
     gnutls:gnutls-3.8.14/COPYING{,.LESSERv2} libtasn1:libtasn1-4.21.0/COPYING{,.LESSERv2}; do
     mkdir -p "$licenses/${item%%:*}"; cp "$root/work/build/${item#*:}" "$licenses/${item%%:*}/"
 done

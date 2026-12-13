@@ -8,5 +8,5 @@ export COPYFILE_DISABLE=1  # no "._" files
 tar --options xz:compression-level=9 --uid 0 --gid 0 --uname '' --gname '' -cJf "out/$name-x86_64.tar.xz" -C out wine
 tar --uid 0 --gid 0 --uname '' --gname '' -s ",^,$name-sources/," -cf "out/$name-sources.tar" \
     *.sh *.md *.txt REVISION LICENSE patches tests \
-    work/src/{wine-11.23,freetype-2.15.0,gmp-6.3.0,gnutls-3.8.14}.tar.xz work/src/{nettle-4.0,libtasn1-4.21.0}.tar.gz
+    work/src/{wine-11.23,freetype-2.15.0,gmp-6.3.0,gnutls-3.8.14}.tar.xz work/src/{nettle-4.0,libtasn1-4.21.0,SDL2-2.32.10}.tar.gz
 cd out; shasum -a 256 "$name"-* | tee "$name-SHA256SUMS.txt"; stat -f '%z %N' "$name"-*

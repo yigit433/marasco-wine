@@ -15,7 +15,8 @@ It needs an Apple silicon Mac with Rosetta 2, the Xcode Command Line Tools and a
 outside this folder. The path to the folder must not contain spaces.
 
 ## Contents
-Wine 11.23 with i386 and x86_64 Windows parts, FreeType, GnuTLS (with GMP, Nettle and Libtasn1), MoltenVK, Wine Mono and
+Wine 11.23 with i386 and x86_64 Windows parts, FreeType, GnuTLS (with GMP, Nettle and Libtasn1), SDL (game controllers),
+MoltenVK, Wine Mono and
 Wine Gecko. MoltenVK, Mono and Gecko are the official prebuilt files; the rest is compiled from source.
 
 ## Patches
@@ -37,7 +38,7 @@ before, commit, then push the tag `<Wine version>-<REVISION>`, such as `11.23-1`
 sources and their SHA-256 digests. Marasco pins the digest, so never replace the files of a published release.
 
 ## Missing
-Not included yet: SDL (game controllers), GStreamer (media playback) and gettext (translations of Wine's own windows).
+Not included yet: GStreamer (media playback) and gettext (translations of Wine's own windows).
 
 ## Licence
 LGPL 2.1 or later, like Wine. `LICENSES.md` lists the licences of everything in the package.

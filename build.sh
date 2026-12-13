@@ -48,6 +48,12 @@ gnutls() {
         GMP_CFLAGS="-I$deps/include" GMP_LIBS="-L$deps/lib -lgmp"
     make -j"$jobs"; make install
 }
+# Wine uses only the game controller part of SDL.
+sdl() {
+    unpack SDL2-2.32.10 gz
+    ./configure "${intel[@]}" --prefix="$deps" --disable-static --disable-audio --disable-render --disable-video-x11 --disable-video-vulkan
+    make -j"$jobs"; make install
+}
 moltenvk() {
     tar -xf "$src/MoltenVK-macos.tar"
     cp MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib "$deps/lib/"
@@ -61,6 +67,7 @@ step gmp gmp
 step nettle nettle
 step libtasn1 libtasn1
 step gnutls gnutls
+step sdl sdl
 step moltenvk moltenvk
 
 wine_configure() {
@@ -71,8 +78,8 @@ wine_configure() {
     export PATH=$PATH:$tools/mingw/bin  # last: it also has a "clang"
     # rpath: the .so files live in lib/wine/x86_64-unix and load the bundled libraries from lib/.
     ../wine-11.23/configure "${intel[@]}" --prefix="$out" --enable-archs=i386,x86_64 --disable-tests \
-        --with-{coreaudio,freetype,gnutls,mingw,opencl,pcsclite,pthread,vulkan} \
-        --without-{alsa,capi,cups,dbus,ffmpeg,fontconfig,gettextpo,gphoto,gssapi,gstreamer,inotify,krb5,netapi,oss,pcap,pulse,sane,sdl,udev,usb,v4l2,wayland,x} \
+        --with-{coreaudio,freetype,gnutls,mingw,opencl,pcsclite,pthread,sdl,vulkan} \
+        --without-{alsa,capi,cups,dbus,ffmpeg,fontconfig,gettextpo,gphoto,gssapi,gstreamer,inotify,krb5,netapi,oss,pcap,pulse,sane,udev,usb,v4l2,wayland,x} \
         CFLAGS=-O2 CROSSCFLAGS=-O2 CPPFLAGS="-I$deps/include" \
         LDFLAGS="-L$deps/lib -Wl,-rpath,@loader_path/../../"
 }
