@@ -22,6 +22,15 @@ mkdir -p "$out/share/wine/mono" "$out/share/wine/gecko"
 tar -xf "$src/wine-mono-11.3.0-x86.tar.xz" -C "$out/share/wine/mono"
 for arch in x86 x86_64; do tar -xf "$src/wine-gecko-2.47.4-$arch.tar.xz" -C "$out/share/wine/gecko"; done
 
+# Licence texts of everything in the package.
+licenses=$out/share/licenses; mkdir -p "$licenses"; cp "$root/LICENSES.md" "$licenses/README.md"
+for item in \
+    wine:wine-11.23/{LICENSE,COPYING.LIB,AUTHORS} freetype:freetype-2.15.0/{LICENSE.TXT,docs/FTL.TXT} MoltenVK:MoltenVK/LICENSE \
+    gmp:gmp-6.3.0/COPYING{v2,v3,.LESSERv3} nettle:nettle-4.0/COPYING{v2,v3,.LESSERv3} \
+    gnutls:gnutls-3.8.14/COPYING{,.LESSERv2} libtasn1:libtasn1-4.21.0/COPYING{,.LESSERv2}; do
+    mkdir -p "$licenses/${item%%:*}"; cp "$root/work/build/${item#*:}" "$licenses/${item%%:*}/"
+done
+
 find "$out/bin" "$out/lib" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -name wine \) | while read -r file; do
     file -b "$file" | grep -q Mach-O || continue
     strip -x "$file" 2>/dev/null
