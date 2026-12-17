@@ -26,6 +26,11 @@ for arch in x86 x64; do
         /r:System.Windows.Forms.dll /r:System.Drawing.dll net.cs
     for _ in 1 2 3 4 5; do run 120 net-$arch.exe; done
 done
+for arch in i686 x86_64; do
+    echo "== folder changes $arch"
+    "$root/work/tools/mingw/bin/$arch-w64-mingw32-clang" -O2 -o changes-$arch.exe "$root/tests/changes.c"
+    run 120 changes-$arch.exe
+done
 # Each video is red for one second, then blue, with a tone.
 for arch in i686 x86_64; do
     echo "== video $arch"
