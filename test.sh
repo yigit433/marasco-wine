@@ -27,9 +27,11 @@ for arch in x86 x64; do
     for _ in 1 2 3 4 5; do run 120 net-$arch.exe; done
 done
 for arch in i686 x86_64; do
-    echo "== folder changes $arch"
+    echo "== folder changes and permissions $arch"
     "$root/work/tools/mingw/bin/$arch-w64-mingw32-clang" -O2 -o changes-$arch.exe "$root/tests/changes.c"
     run 120 changes-$arch.exe
+    "$root/work/tools/mingw/bin/$arch-w64-mingw32-clang" -O2 -o permissions-$arch.exe "$root/tests/permissions.c"
+    run 120 permissions-$arch.exe
 done
 # Each video is red for one second, then blue, with a tone.
 for arch in i686 x86_64; do

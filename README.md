@@ -30,6 +30,7 @@ Wine uses its own Direct3D unless a bottle contains the DXMT files: copy `share/
 | `0001-wow64cpu-rosetta-mode-switch` | 32-bit `.NET` programs hang at startup on Apple silicon |
 | `0002-winemac-dxmt` | Lets DXMT (Direct3D 10 and 11 on Metal) draw in a window |
 | `0003-server-fsevents` | Programs are never told about changes in a folder; the Epic Games Launcher cannot install games |
+| `0004-server-users-group-rights` | Permissions given to the Users group are missing when read back; also needed by the Epic Games Launcher |
 
 After adding or changing a patch, delete `work/build/wine-configure.done` and `work/build/wine-make.done`, then build again.
 
@@ -38,7 +39,8 @@ After adding or changing a patch, delete `work/build/wine-configure.done` and `w
 x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`. Last, `tests/video.c` plays an H.264 and a WMV
 video through Media Foundation and DirectShow and checks the colours of the frames and the sound. `tests/d3d11.c` draws with
 Direct3D 11 on DXMT and reads the pixels back; whether they reach the screen has to be checked by eye.
-`tests/changes.c` checks that programs are told about changes in a folder.
+`tests/changes.c` checks that programs are told about changes in a folder. `tests/permissions.c` checks
+that permissions for the Users group can be read back.
 
 ## Publishing
 GitHub Actions builds and tests every change on `main`. To publish, raise `REVISION` if this Wine version was published

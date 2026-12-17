@@ -1,0 +1,67 @@
+server: Return the rights of the Users group for files and folders.
+
+Wine keeps Windows permissions as Unix mode bits. Rights for the Users group end up in the group bits, but were missing
+when a program read the permissions back. The Epic Games Launcher gives Users write access to the install folder,
+looks for that entry and otherwise fails with "You do not have permission to install" (DP-07).
+
+--- a/server/change.c	2026-12-15 00:06:28
++++ b/server/change.c	2026-12-15 00:06:28
+@@ -343,7 +343,7 @@
+ 
+     /* mode and uid the same? if so, no need to re-generate security descriptor */
+     if (obj->sd &&
+-        (st.st_mode & (S_IRWXU|S_IRWXO)) == (dir->mode & (S_IRWXU|S_IRWXO)) &&
++        (st.st_mode & (S_IRWXU|S_IRWXG|S_IRWXO)) == (dir->mode & (S_IRWXU|S_IRWXG|S_IRWXO)) &&
+         (st.st_uid == dir->uid))
+         return obj->sd;
+ 
+--- a/server/file.c	2026-12-15 00:06:28
++++ b/server/file.c	2026-12-15 00:06:28
+@@ -283,6 +283,8 @@
+     struct ace *ace;
+     struct acl *dacl;
+     char *ptr;
++    /* sd_to_mode() stores the rights of a group like Users in the group bits. Return them if Everyone has fewer. */
++    int group_rights = (mode & S_IRWXG) & ~((mode & S_IRWXO) << 3);
+ 
+     dacl_size = sizeof(*dacl) + sizeof(*ace) + sid_len( &local_system_sid );
+     if (mode & S_IRWXU) dacl_size += sizeof(*ace) + sid_len( user );
+@@ -290,6 +292,7 @@
+         (!(mode & S_IWUSR) && (mode & (S_IWGRP|S_IWOTH))) ||
+         (!(mode & S_IXUSR) && (mode & (S_IXGRP|S_IXOTH))))
+         dacl_size += sizeof(*ace) + sid_len( user );
++    if (group_rights) dacl_size += sizeof(*ace) + sid_len( &builtin_users_sid );
+     if (mode & S_IRWXO) dacl_size += sizeof(*ace) + sid_len( &world_sid );
+ 
+     sd = mem_alloc( sizeof(*sd) + sid_len( user ) + sid_len( group ) + dacl_size );
+@@ -315,6 +318,7 @@
+         (!(mode & S_IWUSR) && (mode & (S_IWGRP|S_IWOTH))) ||
+         (!(mode & S_IXUSR) && (mode & (S_IXGRP|S_IXOTH))))
+         dacl->count++;
++    if (group_rights) dacl->count++;
+     if (mode & S_IRWXO) dacl->count++;
+ 
+     flags = (mode & S_IFDIR) ? OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE : 0;
+@@ -342,6 +346,13 @@
+             ace->mask |= FILE_GENERIC_WRITE | DELETE | FILE_DELETE_CHILD;
+         ace->mask &= ~STANDARD_RIGHTS_ALL; /* never deny standard rights */
+     }
++    if (group_rights)
++    {
++        /* appropriate access rights for Users */
++        ace = set_ace( ace_next( ace ), &builtin_users_sid, ACCESS_ALLOWED_ACE_TYPE, flags, 0 );
++        if (mode & S_IRGRP) ace->mask |= FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
++        if (mode & S_IWGRP) ace->mask |= FILE_GENERIC_WRITE | DELETE | FILE_DELETE_CHILD;
++    }
+     if (mode & S_IRWXO)
+     {
+         /* appropriate access rights for Everyone */
+@@ -368,7 +379,7 @@
+         return obj->sd;
+ 
+     /* mode and uid the same? if so, no need to re-generate security descriptor */
+-    if (obj->sd && (st.st_mode & (S_IRWXU|S_IRWXO)) == (file->mode & (S_IRWXU|S_IRWXO)) &&
++    if (obj->sd && (st.st_mode & (S_IRWXU|S_IRWXG|S_IRWXO)) == (file->mode & (S_IRWXU|S_IRWXG|S_IRWXO)) &&
+         (st.st_uid == file->uid))
+         return obj->sd;
+ 
