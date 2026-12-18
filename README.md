@@ -38,7 +38,8 @@ After adding or changing a patch, delete `work/build/wine-configure.done` and `w
 `test.sh` creates a bottle, runs the 64-bit and 32-bit command line, then compiles `tests/net.cs` with Mono and runs it for
 x86 and x64. The program checks exceptions, threads, HTTPS and a window in `.NET`. Last, `tests/video.c` plays an H.264 and a WMV
 video through Media Foundation and DirectShow and checks the colours of the frames and the sound. `tests/d3d11.c` draws with
-Direct3D 11 on DXMT and reads the pixels back; whether they reach the screen has to be checked by eye.
+Direct3D 11 on DXMT and reads the pixels back; whether they reach the screen has to be checked by eye. It is skipped on a
+virtual Mac, such as GitHub's runners, where drawing on the paravirtual GPU stopped the runner.
 `tests/changes.c` checks that programs are told about changes in a folder. `tests/permissions.c` checks
 that permissions for the Users group can be read back.
 
