@@ -31,6 +31,7 @@ Wine uses its own Direct3D unless a bottle contains the DXMT files: copy `share/
 | `0002-winemac-dxmt` | Lets DXMT (Direct3D 10 and 11 on Metal) draw in a window |
 | `0003-server-fsevents` | Programs are never told about changes in a folder; the Epic Games Launcher cannot install games |
 | `0004-server-users-group-rights` | Permissions given to the Users group are missing when read back; also needed by the Epic Games Launcher |
+| `0005-mountmgr-drive-letter-loop` | A disk mounted on the Mac keeps `winedevice.exe` at full CPU in a sandboxed bottle and blocks installers |
 
 After adding or changing a patch, delete `work/build/wine-configure.done` and `work/build/wine-make.done`, then build again.
 

@@ -1,0 +1,25 @@
+mountmgr: Stop looking for a drive letter when the link cannot be made.
+
+add_drive retries the whole search whenever symlink() fails, because another process may have taken the letter.
+When the dosdevices folder cannot be written, as in a bottle that Marasco runs in a macOS sandbox, the same free
+letter is found again and the call never returns. It holds the mount manager's lock, so its other requests wait
+too: a disk image mounted on the Mac kept winedevice.exe at full CPU and stopped the Steam installer.
+
+Only a letter that already exists is worth another try; any other error now fails the call.
+
+--- a/dlls/mountmgr.sys/unixlib.c	2026-12-21 22:32:40
++++ b/dlls/mountmgr.sys/unixlib.c	2026-12-21 22:32:40
+@@ -277,7 +277,12 @@
+             drive = avail;
+             *p = 'a' + drive;
+             if (symlink( params->device, path ) != -1) goto done;
+-            /* failed, retry the search */
++            /* another process took the letter, retry the search; any other error would repeat forever */
++            if (errno != EEXIST)
++            {
++                free( path );
++                return STATUS_ACCESS_DENIED;
++            }
+         }
+     }
+     free( path );
